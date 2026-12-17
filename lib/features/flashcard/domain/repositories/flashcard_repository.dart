@@ -69,4 +69,17 @@ abstract class FlashcardRepository {
   /// Returns [Right] with matching flashcards on success
   /// Returns [Left] with [Failure] on error
   Future<Either<Failure, List<Flashcard>>> search(String query);
+
+  /// Merges the cards on this device with the user's cloud copy.
+  ///
+  /// Only works for signed-in Premium users. The newest version of each
+  /// card wins, and cards deleted on another device are removed here.
+  ///
+  /// Returns [Right] with the number of cards changed on this device.
+  Future<Either<Failure, int>> syncWithCloud();
+
+  /// Deletes every cloud card of [userId]. Cards on this device stay.
+  ///
+  /// Used before deleting the account, so no data is left behind.
+  Future<Either<Failure, void>> deleteCloudCopy(String userId);
 }

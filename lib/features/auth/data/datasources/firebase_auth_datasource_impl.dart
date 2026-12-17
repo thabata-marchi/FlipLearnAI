@@ -76,6 +76,15 @@ class FirebaseAuthDataSourceImpl implements AuthRemoteDataSource {
     await _googleSignIn.disconnect();
   }
 
+  @override
+  Future<void> refreshSession() async {
+    try {
+      await _firebaseAuth.currentUser?.getIdToken(true);
+    } on fb.FirebaseAuthException catch (e) {
+      throw AuthException(_firebaseMessage(e), code: e.code);
+    }
+  }
+
   Future<fb.AuthCredential> _googleCredential() async {
     await _ensureInitialized();
     try {

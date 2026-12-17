@@ -1,0 +1,31 @@
+rules_version = '2';
+
+// FlipLearnAI: each user reads and writes only their own flashcards,
+// and only with Premium. The `revenueCatEntitlements` claim is set by
+// the RevenueCat Firebase function kit (SET_CUSTOM_CLAIMS = ENABLED).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function hasPremium() {
+      return request.auth.token.revenueCatEntitlements is list
+          && 'premium' in request.auth.token.revenueCatEntitlements;
+    }
+
+    // Written by the RevenueCat function kit; the app only reads it.
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+
+      match /flashcards/{cardId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId) && hasPremium();
+        // Deleting is always allowed, so deleting the account erases
+        // the cloud copy even after Premium ends.
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}

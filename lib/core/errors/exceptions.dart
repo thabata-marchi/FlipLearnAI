@@ -69,3 +69,15 @@ class AuthException extends AppException {
   /// Error code, such as `canceled` or `not-configured`
   final String? code;
 }
+
+/// Exceptions thrown by store billing (Premium)
+class PremiumException extends AppException {
+  /// Constructor
+  PremiumException(
+    super.message, {
+    this.code,
+  });
+
+  /// Error code, such as `canceled` or `not-configured`
+  final String? code;
+}

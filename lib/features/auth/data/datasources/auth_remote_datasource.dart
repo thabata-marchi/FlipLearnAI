@@ -18,4 +18,8 @@ abstract class AuthRemoteDataSource {
 
   /// Deletes the Firebase account, asking Google again if needed
   Future<void> deleteAccount();
+
+  /// Fetches a fresh sign-in token so new permissions (such as Premium)
+  /// reach the Firestore security rules
+  Future<void> refreshSession();
 }

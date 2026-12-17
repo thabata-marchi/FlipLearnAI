@@ -5,6 +5,7 @@ import 'package:fliplearnai/core/config/environment.dart';
 import 'package:fliplearnai/core/data/seed_flashcards.dart';
 import 'package:fliplearnai/core/di/injection.dart';
 import 'package:fliplearnai/features/flashcard/data/models/flashcard_model.dart';
+import 'package:fliplearnai/features/premium/presentation/cloud_sync_coordinator.dart';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -32,6 +33,7 @@ Future<void> bootstrap(Environment environment) async {
       // Initialize dependencies with environment config
       // Note: You might want to pass environment to setupDependencies in the future
       setupDependencies(isFirebaseReady: isFirebaseReady);
+      getIt<CloudSyncCoordinator>().start();
 
       runApp(const MyApp());
     },

@@ -1,7 +1,9 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:fliplearnai/core/network/dio_client.dart';
 import 'package:fliplearnai/core/network/network_info.dart';
+import 'package:fliplearnai/core/services/cloud_access.dart';
 import 'package:fliplearnai/core/services/secure_storage_service.dart';
 import 'package:fliplearnai/features/auth/data/datasources/auth_remote_datasource.dart';
 import 'package:fliplearnai/features/auth/data/datasources/firebase_auth_datasource_impl.dart';
@@ -15,8 +17,10 @@ import 'package:fliplearnai/features/auth/presentation/stores/auth_store.dart';
 import 'package:fliplearnai/features/flashcard/data/datasources/ai_datasource_factory.dart';
 import 'package:fliplearnai/features/flashcard/data/datasources/ai_remote_datasource.dart';
 import 'package:fliplearnai/features/flashcard/data/datasources/claude_datasource_impl.dart';
+import 'package:fliplearnai/features/flashcard/data/datasources/firestore_flashcard_datasource_impl.dart';
 import 'package:fliplearnai/features/flashcard/data/datasources/flashcard_local_datasource.dart';
 import 'package:fliplearnai/features/flashcard/data/datasources/flashcard_local_datasource_impl.dart';
+import 'package:fliplearnai/features/flashcard/data/datasources/flashcard_remote_datasource.dart';
 import 'package:fliplearnai/features/flashcard/data/datasources/openai_datasource_impl.dart';
 import 'package:fliplearnai/features/flashcard/data/models/flashcard_model.dart';
 import 'package:fliplearnai/features/flashcard/data/repositories/flashcard_repository_impl.dart';
@@ -26,10 +30,22 @@ import 'package:fliplearnai/features/flashcard/domain/usecases/delete_flashcard.
 import 'package:fliplearnai/features/flashcard/domain/usecases/generate_flashcard_with_ai.dart';
 import 'package:fliplearnai/features/flashcard/domain/usecases/get_flashcard_by_id.dart';
 import 'package:fliplearnai/features/flashcard/domain/usecases/get_flashcards.dart';
+import 'package:fliplearnai/features/flashcard/domain/usecases/sync_flashcards.dart';
 import 'package:fliplearnai/features/flashcard/domain/usecases/toggle_favorite.dart';
 import 'package:fliplearnai/features/flashcard/domain/usecases/update_flashcard.dart';
 import 'package:fliplearnai/features/flashcard/presentation/stores/flashcard_store.dart';
+import 'package:fliplearnai/features/premium/data/datasources/premium_datasource.dart';
+import 'package:fliplearnai/features/premium/data/datasources/revenuecat_datasource_impl.dart';
+import 'package:fliplearnai/features/premium/data/datasources/unavailable_premium_datasource.dart';
+import 'package:fliplearnai/features/premium/data/repositories/premium_repository_impl.dart';
+import 'package:fliplearnai/features/premium/domain/repositories/premium_repository.dart';
+import 'package:fliplearnai/features/premium/domain/usecases/get_premium_offer.dart';
+import 'package:fliplearnai/features/premium/domain/usecases/purchase_premium.dart';
+import 'package:fliplearnai/features/premium/domain/usecases/restore_purchases.dart';
+import 'package:fliplearnai/features/premium/presentation/cloud_sync_coordinator.dart';
+import 'package:fliplearnai/features/premium/presentation/stores/premium_store.dart';
 import 'package:fliplearnai/features/settings/presentation/stores/ai_config_store.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:hive/hive.dart';
@@ -48,9 +64,65 @@ void setupDependencies({bool isFirebaseReady = false}) {
   _setupCore();
   _setupDataSources();
   _setupAuth(isFirebaseReady: isFirebaseReady);
+  _setupPremium(isFirebaseReady: isFirebaseReady);
   _setupRepositories();
   _setupUseCases();
   _setupStores();
+  _setupCloudSync();
+}
+
+/// RevenueCat public SDK keys, passed at build time:
+/// `flutter run --dart-define=REVENUECAT_ANDROID_KEY=goog_xxx`
+const _revenueCatAndroidKey = String.fromEnvironment('REVENUECAT_ANDROID_KEY');
+const _revenueCatIosKey = String.fromEnvironment('REVENUECAT_IOS_KEY');
+
+String get _revenueCatKey => defaultTargetPlatform == TargetPlatform.iOS
+    ? _revenueCatIosKey
+    : _revenueCatAndroidKey;
+
+/// Setup Premium purchases and the cloud copy of flashcards
+void _setupPremium({required bool isFirebaseReady}) {
+  getIt
+    ..registerLazySingleton<CloudAccess>(CloudAccess.new)
+    ..registerLazySingleton<PremiumDataSource>(
+      () => isFirebaseReady && _revenueCatKey.isNotEmpty
+          ? RevenueCatDataSourceImpl(apiKey: _revenueCatKey)
+          : const UnavailablePremiumDataSource(),
+    )
+    ..registerLazySingleton<PremiumRepository>(
+      () => PremiumRepositoryImpl(dataSource: getIt<PremiumDataSource>()),
+    )
+    ..registerLazySingleton(() => GetPremiumOffer(getIt<PremiumRepository>()))
+    ..registerLazySingleton(() => PurchasePremium(getIt<PremiumRepository>()))
+    ..registerLazySingleton(() => RestorePurchases(getIt<PremiumRepository>()))
+    ..registerLazySingleton(
+      () => PremiumStore(
+        repository: getIt<PremiumRepository>(),
+        getOfferUseCase: getIt<GetPremiumOffer>(),
+        purchaseUseCase: getIt<PurchasePremium>(),
+        restoreUseCase: getIt<RestorePurchases>(),
+      )..initialize(),
+    );
+  if (isFirebaseReady) {
+    getIt.registerLazySingleton<FlashcardRemoteDataSource>(
+      () => FirestoreFlashcardDataSourceImpl(FirebaseFirestore.instance),
+    );
+  }
+}
+
+/// Setup the link between sign-in, Premium and the flashcard list
+void _setupCloudSync() {
+  getIt.registerLazySingleton(
+    () => CloudSyncCoordinator(
+      authStore: getIt<AuthStore>(),
+      authRepository: getIt<AuthRepository>(),
+      premiumStore: getIt<PremiumStore>(),
+      flashcardStore: getIt<FlashcardStore>(),
+      cloudAccess: getIt<CloudAccess>(),
+      syncFlashcards: getIt<SyncFlashcards>(),
+      flashcardRepository: getIt<FlashcardRepository>(),
+    ),
+  );
 }
 
 /// Setup account (sign-in) feature
@@ -140,6 +212,10 @@ void _setupRepositories() {
     () => FlashcardRepositoryImpl(
       localDataSource: getIt<FlashcardLocalDataSource>(),
       remoteDataSource: getIt<AIRemoteDataSource>(),
+      cloudDataSource: getIt.isRegistered<FlashcardRemoteDataSource>()
+          ? getIt<FlashcardRemoteDataSource>()
+          : null,
+      cloudAccess: getIt<CloudAccess>(),
     ),
   );
 }
@@ -180,6 +256,11 @@ void _setupUseCases() {
     // Toggle favorite status
     ..registerLazySingleton(
       () => ToggleFavorite(getIt<FlashcardRepository>()),
+    )
+
+    // Merge local cards with the cloud copy (Premium)
+    ..registerLazySingleton(
+      () => SyncFlashcards(getIt<FlashcardRepository>()),
     );
 }
 

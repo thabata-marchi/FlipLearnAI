@@ -3,10 +3,22 @@ import 'package:flutter/material.dart';
 /// Banner shown on the home screen while the app runs without an account.
 class DemoModeBanner extends StatelessWidget {
   /// Constructor
-  const DemoModeBanner({required this.onTap, super.key});
+  const DemoModeBanner({
+    required this.onTap,
+    this.message = defaultMessage,
+    super.key,
+  });
 
-  /// Opens the account screen
+  /// Text shown to people without an account
+  static const defaultMessage =
+      'Demo mode: your cards are saved on this phone only. '
+      'Create an account to keep them in the cloud.';
+
+  /// Opens the account (or Premium) screen
   final VoidCallback onTap;
+
+  /// Text of the banner
+  final String message;
 
   @override
   Widget build(BuildContext context) {
@@ -26,8 +38,7 @@ class DemoModeBanner extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'Demo mode: your cards are saved on this phone only. '
-                  'Create an account to keep them in the cloud.',
+                  message,
                   style: TextStyle(color: colors.onPrimaryContainer),
                 ),
               ),

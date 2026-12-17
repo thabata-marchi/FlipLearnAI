@@ -8,6 +8,8 @@ import 'package:fliplearnai/features/flashcard/presentation/organisms/flashcard_
 import 'package:fliplearnai/features/flashcard/presentation/pages/create_flashcard_page.dart';
 import 'package:fliplearnai/features/flashcard/presentation/pages/flashcard_detail_page.dart';
 import 'package:fliplearnai/features/flashcard/presentation/stores/flashcard_store.dart';
+import 'package:fliplearnai/features/premium/presentation/pages/premium_page.dart';
+import 'package:fliplearnai/features/premium/presentation/stores/premium_store.dart';
 import 'package:flutter/material.dart' hide SearchBar;
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:get_it/get_it.dart';
@@ -29,12 +31,14 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   late final FlashcardStore _store;
   late final AuthStore _authStore;
+  late final PremiumStore _premiumStore;
 
   @override
   void initState() {
     super.initState();
     _store = GetIt.instance<FlashcardStore>();
     _authStore = GetIt.instance<AuthStore>();
+    _premiumStore = GetIt.instance<PremiumStore>();
     _store.loadFlashcards();
   }
 
@@ -52,6 +56,12 @@ class _HomePageState extends State<HomePage> {
   void _openAccount() {
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(builder: (_) => const AccountPage()),
+    );
+  }
+
+  void _openPremium() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const PremiumPage()),
     );
   }
 
@@ -180,6 +190,16 @@ class _HomePageState extends State<HomePage> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: DemoModeBanner(onTap: _openAccount),
+                )
+              else if (!_premiumStore.isPremium)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: DemoModeBanner(
+                    key: const Key('premium_banner'),
+                    message: 'Your cards are on this phone only. '
+                        'Unlock Premium to back them up in the cloud.',
+                    onTap: _openPremium,
+                  ),
                 ),
               Padding(
                 padding: const EdgeInsets.all(16),

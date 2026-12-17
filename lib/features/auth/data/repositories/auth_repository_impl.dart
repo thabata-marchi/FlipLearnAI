@@ -30,6 +30,10 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<Either<Failure, void>> deleteAccount() =>
       _guard(remoteDataSource.deleteAccount);
 
+  @override
+  Future<Either<Failure, void>> refreshSession() =>
+      _guard(remoteDataSource.refreshSession);
+
   Future<Either<Failure, T>> _guard<T>(Future<T> Function() action) async {
     try {
       return Right(await action());

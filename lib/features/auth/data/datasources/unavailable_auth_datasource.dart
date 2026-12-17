@@ -27,4 +27,7 @@ class UnavailableAuthDataSource implements AuthRemoteDataSource {
   @override
   Future<void> deleteAccount() async =>
       throw AuthException(_message, code: 'not-configured');
+
+  @override
+  Future<void> refreshSession() async {}
 }

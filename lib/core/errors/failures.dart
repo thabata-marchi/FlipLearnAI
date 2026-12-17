@@ -69,3 +69,15 @@ class AuthFailure extends Failure {
   /// Error code, such as `canceled` or `not-configured`
   final String? code;
 }
+
+/// Failures related to buying or checking Premium
+class PremiumFailure extends Failure {
+  /// Constructor
+  PremiumFailure(
+    super.message, {
+    this.code,
+  });
+
+  /// Error code, such as `canceled` or `not-configured`
+  final String? code;
+}

@@ -103,6 +103,12 @@ abstract class _AuthStoreBase with Store {
     });
   }
 
+  /// Shows an error raised by another part of the account flow
+  @action
+  void showError(String message) {
+    errorMessage = message;
+  }
+
   /// Clears the current error
   @action
   void clearError() => errorMessage = null;

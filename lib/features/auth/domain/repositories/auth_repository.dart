@@ -18,4 +18,7 @@ abstract class AuthRepository {
 
   /// Deletes the account. Required by Google Play for apps with sign-up.
   Future<Either<Failure, void>> deleteAccount();
+
+  /// Refreshes the sign-in token after permissions change
+  Future<Either<Failure, void>> refreshSession();
 }

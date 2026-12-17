@@ -1,5 +1,8 @@
 import 'package:fliplearnai/features/auth/domain/entities/app_user.dart';
 import 'package:fliplearnai/features/auth/presentation/stores/auth_store.dart';
+import 'package:fliplearnai/features/premium/presentation/cloud_sync_coordinator.dart';
+import 'package:fliplearnai/features/premium/presentation/pages/premium_page.dart';
+import 'package:fliplearnai/features/premium/presentation/stores/premium_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:get_it/get_it.dart';
@@ -7,10 +10,13 @@ import 'package:get_it/get_it.dart';
 /// Account screen: sign in with Google, sign out, or delete the account.
 class AccountPage extends StatefulWidget {
   /// Constructor
-  const AccountPage({super.key, this.store});
+  const AccountPage({super.key, this.store, this.premiumStore});
 
   /// Store override for tests; defaults to the registered [AuthStore]
   final AuthStore? store;
+
+  /// Store override for tests; defaults to the registered [PremiumStore]
+  final PremiumStore? premiumStore;
 
   @override
   State<AccountPage> createState() => _AccountPageState();
@@ -18,11 +24,21 @@ class AccountPage extends StatefulWidget {
 
 class _AccountPageState extends State<AccountPage> {
   late final AuthStore _store;
+  PremiumStore? _premium;
 
   @override
   void initState() {
     super.initState();
-    _store = widget.store ?? GetIt.instance<AuthStore>();
+    final getIt = GetIt.instance;
+    _store = widget.store ?? getIt<AuthStore>();
+    _premium = widget.premiumStore ??
+        (getIt.isRegistered<PremiumStore>() ? getIt<PremiumStore>() : null);
+  }
+
+  void _openPremium() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const PremiumPage()),
+    );
   }
 
   Future<void> _confirmDelete() async {
@@ -48,7 +64,10 @@ class _AccountPageState extends State<AccountPage> {
       ),
     );
     if (confirmed != true) return;
-    final deleted = await _store.deleteAccount();
+    final getIt = GetIt.instance;
+    final deleted = getIt.isRegistered<CloudSyncCoordinator>()
+        ? await getIt<CloudSyncCoordinator>().deleteAccountAndCloudData()
+        : await _store.deleteAccount();
     if (deleted && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Account deleted')),
@@ -130,11 +149,18 @@ class _AccountPageState extends State<AccountPage> {
       ),
       if (user.email != null) Text(user.email!, textAlign: TextAlign.center),
       const SizedBox(height: 24),
-      const Card(
+      Card(
         child: ListTile(
-          leading: Icon(Icons.workspace_premium),
-          title: Text('Premium'),
-          subtitle: Text('Cloud backup and sync for your cards. Coming soon.'),
+          key: const Key('premium_tile'),
+          leading: const Icon(Icons.workspace_premium),
+          title: const Text('Premium'),
+          subtitle: Text(
+            _premium?.isPremium ?? false
+                ? 'Active: your cards are backed up in the cloud.'
+                : 'Back up your cards in the cloud.',
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: _openPremium,
         ),
       ),
       const SizedBox(height: 24),
