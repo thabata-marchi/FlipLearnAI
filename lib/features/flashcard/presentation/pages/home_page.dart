@@ -1,3 +1,6 @@
+import 'package:fliplearnai/features/auth/presentation/molecules/demo_mode_banner.dart';
+import 'package:fliplearnai/features/auth/presentation/pages/account_page.dart';
+import 'package:fliplearnai/features/auth/presentation/stores/auth_store.dart';
 import 'package:fliplearnai/features/flashcard/domain/entities/flashcard.dart';
 import 'package:fliplearnai/features/flashcard/presentation/molecules/error_message.dart';
 import 'package:fliplearnai/features/flashcard/presentation/molecules/search_bar.dart';
@@ -25,11 +28,13 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   late final FlashcardStore _store;
+  late final AuthStore _authStore;
 
   @override
   void initState() {
     super.initState();
     _store = GetIt.instance<FlashcardStore>();
+    _authStore = GetIt.instance<AuthStore>();
     _store.loadFlashcards();
   }
 
@@ -42,6 +47,12 @@ class _HomePageState extends State<HomePage> {
       // Reload flashcards when returning from creation
       _store.loadFlashcards();
     });
+  }
+
+  void _openAccount() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const AccountPage()),
+    );
   }
 
   void _handleEditFlashcard(Flashcard flashcard) {
@@ -136,6 +147,18 @@ class _HomePageState extends State<HomePage> {
               onPressed: _showSortOptions,
             ),
           ),
+          Observer(
+            builder: (_) => IconButton(
+              key: const Key('account_button'),
+              icon: Icon(
+                _authStore.isSignedIn
+                    ? Icons.account_circle
+                    : Icons.account_circle_outlined,
+              ),
+              tooltip: 'Account',
+              onPressed: _openAccount,
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.settings),
             onPressed: () {
@@ -153,6 +176,11 @@ class _HomePageState extends State<HomePage> {
         builder: (_) {
           return Column(
             children: [
+              if (_authStore.isDemoMode)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: DemoModeBanner(onTap: _openAccount),
+                ),
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: SearchBar(

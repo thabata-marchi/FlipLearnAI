@@ -57,3 +57,15 @@ class UnknownFailure extends Failure {
   /// Constructor
   UnknownFailure(super.message);
 }
+
+/// Failures related to sign-in and account operations
+class AuthFailure extends Failure {
+  /// Constructor
+  AuthFailure(
+    super.message, {
+    this.code,
+  });
+
+  /// Error code, such as `canceled` or `not-configured`
+  final String? code;
+}

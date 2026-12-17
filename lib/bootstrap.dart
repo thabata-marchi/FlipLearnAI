@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:fliplearnai/app.dart';
 import 'package:fliplearnai/core/config/environment.dart';
 import 'package:fliplearnai/core/data/seed_flashcards.dart';
@@ -25,9 +26,12 @@ Future<void> bootstrap(Environment environment) async {
       // Initialize seed data on first launch
       await _initializeSeedData(box);
 
+      // Accounts need Firebase; demo mode works without it
+      final isFirebaseReady = await _initializeFirebase();
+
       // Initialize dependencies with environment config
       // Note: You might want to pass environment to setupDependencies in the future
-      setupDependencies();
+      setupDependencies(isFirebaseReady: isFirebaseReady);
 
       runApp(const MyApp());
     },
@@ -37,6 +41,21 @@ Future<void> bootstrap(Environment environment) async {
       debugPrint('StackTrace: $stackTrace');
     },
   );
+}
+
+/// Starts Firebase from the native config files
+/// (google-services.json / GoogleService-Info.plist).
+///
+/// Returns false when they are missing, so the app still opens in demo
+/// mode and only sign-in is unavailable.
+Future<bool> _initializeFirebase() async {
+  try {
+    await Firebase.initializeApp();
+    return true;
+  } on Exception catch (error) {
+    debugPrint('Firebase not configured, running demo only: $error');
+    return false;
+  }
 }
 
 /// Initialize seed flashcards on first app launch

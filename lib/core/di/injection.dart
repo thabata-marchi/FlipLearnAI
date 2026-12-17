@@ -1,7 +1,17 @@
 import 'package:dio/dio.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:fliplearnai/core/network/dio_client.dart';
 import 'package:fliplearnai/core/network/network_info.dart';
 import 'package:fliplearnai/core/services/secure_storage_service.dart';
+import 'package:fliplearnai/features/auth/data/datasources/auth_remote_datasource.dart';
+import 'package:fliplearnai/features/auth/data/datasources/firebase_auth_datasource_impl.dart';
+import 'package:fliplearnai/features/auth/data/datasources/unavailable_auth_datasource.dart';
+import 'package:fliplearnai/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:fliplearnai/features/auth/domain/repositories/auth_repository.dart';
+import 'package:fliplearnai/features/auth/domain/usecases/delete_account.dart';
+import 'package:fliplearnai/features/auth/domain/usecases/sign_in_with_google.dart';
+import 'package:fliplearnai/features/auth/domain/usecases/sign_out.dart';
+import 'package:fliplearnai/features/auth/presentation/stores/auth_store.dart';
 import 'package:fliplearnai/features/flashcard/data/datasources/ai_datasource_factory.dart';
 import 'package:fliplearnai/features/flashcard/data/datasources/ai_remote_datasource.dart';
 import 'package:fliplearnai/features/flashcard/data/datasources/claude_datasource_impl.dart';
@@ -21,6 +31,7 @@ import 'package:fliplearnai/features/flashcard/domain/usecases/update_flashcard.
 import 'package:fliplearnai/features/flashcard/presentation/stores/flashcard_store.dart';
 import 'package:fliplearnai/features/settings/presentation/stores/ai_config_store.dart';
 import 'package:get_it/get_it.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:hive/hive.dart';
 
 /// Service locator instance
@@ -30,12 +41,43 @@ final getIt = GetIt.instance;
 ///
 /// This function should be called once during app initialization
 /// before the root widget is created.
-void setupDependencies() {
+///
+/// [isFirebaseReady] is false when Firebase is not configured; accounts
+/// are then reported as unavailable and the app runs in demo mode.
+void setupDependencies({bool isFirebaseReady = false}) {
   _setupCore();
   _setupDataSources();
+  _setupAuth(isFirebaseReady: isFirebaseReady);
   _setupRepositories();
   _setupUseCases();
   _setupStores();
+}
+
+/// Setup account (sign-in) feature
+void _setupAuth({required bool isFirebaseReady}) {
+  getIt
+    ..registerLazySingleton<AuthRemoteDataSource>(
+      () => isFirebaseReady
+          ? FirebaseAuthDataSourceImpl(
+              firebaseAuth: FirebaseAuth.instance,
+              googleSignIn: GoogleSignIn.instance,
+            )
+          : const UnavailableAuthDataSource(),
+    )
+    ..registerLazySingleton<AuthRepository>(
+      () => AuthRepositoryImpl(remoteDataSource: getIt<AuthRemoteDataSource>()),
+    )
+    ..registerLazySingleton(() => SignInWithGoogle(getIt<AuthRepository>()))
+    ..registerLazySingleton(() => SignOut(getIt<AuthRepository>()))
+    ..registerLazySingleton(() => DeleteAccount(getIt<AuthRepository>()))
+    ..registerLazySingleton(
+      () => AuthStore(
+        repository: getIt<AuthRepository>(),
+        signInWithGoogleUseCase: getIt<SignInWithGoogle>(),
+        signOutUseCase: getIt<SignOut>(),
+        deleteAccountUseCase: getIt<DeleteAccount>(),
+      )..initialize(),
+    );
 }
 
 /// Setup core services and utilities

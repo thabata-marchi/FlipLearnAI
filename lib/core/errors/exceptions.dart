@@ -57,3 +57,15 @@ class UnknownException extends AppException {
   /// Constructor
   UnknownException(super.message);
 }
+
+/// Exceptions thrown by sign-in and account operations
+class AuthException extends AppException {
+  /// Constructor
+  AuthException(
+    super.message, {
+    this.code,
+  });
+
+  /// Error code, such as `canceled` or `not-configured`
+  final String? code;
+}
